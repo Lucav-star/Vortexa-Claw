@@ -105,6 +105,7 @@ step "🚀" "6/6" "Finalizing launch"
 if command -v pm2 >/dev/null 2>&1; then
   pm2 start ecosystem.config.cjs || pm2 restart vortexa-claw
   pm2 save || true
+  pm2 startup >/dev/null 2>&1 || true
   ok "VORTEXA CLAW started via PM2."
   printf "\n  ${GREEN}╭──────────────────────────────────────────────────────────╮${RST}\n"
   printf "  ${GREEN}│${RST} 🦞 ${BG_GREEN} SYSTEM READY ${RST}  ${WHITE}VORTEXA CLAW is online via PM2${RST}          ${GREEN}│${RST}\n"
