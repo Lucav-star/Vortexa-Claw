@@ -101,6 +101,29 @@ const PROVIDER_ICONS = {
   custom: "🛒",
 };
 
+const GEMINI_API_SETUP_TEMPLATE = [
+  "Set up my Gemini API project using the Interactions API and the latest models.",
+  "Read https://aistudio.google.com/docs/get-started.md first (every page under",
+  "https://aistudio.google.com/docs/ is available as Markdown when you add `.md`,",
+  "or via https://aistudio.google.com/llms.txt).",
+  "1. Install `google-genai` (Python) or `@google/genai` (JS/TS) for this project.",
+  "2. Check `GEMINI_API_KEY`, or prompt me to create one at https://aistudio.google.com/apikey.",
+  "3. Ask if I want to add the `gemini-api-dev` skill and Docs MCP server from",
+  "   https://aistudio.google.com/docs/coding-agents.md.",
+  "4. When we are set up, run one `client.interactions.create` test call,",
+  "   show me the reply, and ask what I want to build.",
+];
+
+function printGeminiTerminalTemplate() {
+  console.log("");
+  printBox(
+    "GOOGLE GEMINI API SETUP TEMPLATE (TERMINAL ONLY)",
+    GEMINI_API_SETUP_TEMPLATE.map((line) => ui.cyan(line)),
+    { accent: "cyan", icon: "🔵" }
+  );
+  console.log("");
+}
+
 export async function runSetupWizard() {
   printBanner("Interactive Setup Wizard", "NO .ENV • JSON ONLY");
   console.log(`  ${ICONS.lock} ${ui.gray("Secrets are masked and saved only to")} ${ui.cyan("config.js")} ${ui.gray("(chmod 600)")}`);
@@ -342,6 +365,10 @@ export default config;
   fs.mkdirSync(path.resolve("./workspace"), { recursive: true });
 
   console.log("");
+  if (providerId === "gemini") {
+    printGeminiTerminalTemplate();
+  }
+
   printBox(
     "CONFIGURATION SAVED",
     [
