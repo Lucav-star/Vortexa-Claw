@@ -821,6 +821,46 @@ export function createTelegramBot({
     await rich.sendSafe(ctx.chat.id, html, markup);
   });
 
+  bot.command("hourlyreport", async (ctx) => {
+    if (!isOwner(ctx.from?.id, config.telegram.ownerId)) return;
+    const arg = String(ctx.match || "").trim().toLowerCase();
+    if (arg === "on" || arg === "off") {
+      const enabled = arg === "on";
+      stores.settings.update((s) => ({ ...s, hourlyReportEnabled: enabled }));
+      await rich.sendSafe(
+        ctx.chat.id,
+        buildCard({
+          title: "HOURLY VPS REPORT",
+          rows: [["Status Jadwal", enabled ? "🟢 AKTIF (tiap 1 jam)" : "🔴 NONAKTIF"]],
+        })
+      );
+      return;
+    }
+    const snap = await vpsMonitor.getSnapshot();
+    const enabled = getSettings().hourlyReportEnabled !== false;
+    const tz = config.system.timezone || "Asia/Jakarta";
+    const stamp = new Date().toLocaleString("id-ID", { timeZone: tz });
+    const upMin = Math.floor(process.uptime() / 60);
+    const html = buildCard({
+      title: "VPS STATUS REPORT (NOW)",
+      subtitle: `Jadwal 1 Jam: ${enabled ? "AKTIF" : "NONAKTIF"} • ${stamp}`,
+      rows: [
+        ["Status Bot", "🟢 ONLINE (Aktif)"],
+        ["Bot Uptime", `${Math.floor(upMin / 60)}j ${upMin % 60}m (PID ${process.pid})`],
+        ["Host", snap.hostname],
+        ["OS / Platform", snap.platform],
+        ["CPU", `${snap.cpus} cores (Load: ${snap.loadAvg.join(", ")})`],
+        ["RAM", `${snap.memoryUsedGb} / ${snap.memoryTotalGb} GB (${snap.memoryPct}%)`],
+        ["Disk (/)", snap.disk],
+        ["Process RSS", `${snap.processRssMb} MB`],
+        ["OS Uptime", `${snap.osUptimeHours} jam`],
+        ["Network", snap.networkInterfaces.join(", ") || "loopback"],
+      ],
+      details: { summary: "Kontrol Jadwal", lines: ["<code>/hourlyreport on</code> — aktifkan tiap 1 jam", "<code>/hourlyreport off</code> — matikan laporan otomatis"] },
+    });
+    await rich.sendSafe(ctx.chat.id, html, backHomeBtn());
+  });
+
   bot.command("codingtools", async (ctx) => {
     const { html, markup } = renderCodingToolsMenu();
     await rich.sendSafe(ctx.chat.id, html, markup);
