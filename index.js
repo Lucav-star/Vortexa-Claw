@@ -27,6 +27,7 @@ import { AgentEngine } from "./src/core/agentEngine.js";
 import { createTelegramBot } from "./src/telegram/bot.js";
 import { buildCard, buildApprovalCard } from "./src/telegram/richui.js";
 import { listAgents } from "./src/agents/agentRegistry.js";
+import { Watchdog } from "./src/core/watchdog.js";
 import { ui, ICONS, printBanner, printBox } from "./src/core/termUi.js";
 
 async function bootstrap() {
@@ -180,12 +181,51 @@ async function bootstrap() {
   const expireTimer = setInterval(() => approvalEngine.expireStale(), 30000);
   expireTimer.unref?.();
 
+  const sendHourlyVpsReport = async (hb = null) => {
+    const curSettings = stores.settings.read();
+    if (curSettings.hourlyReportEnabled === false) return;
+    if (!telegramRef) return;
+    const snap = await vpsMonitor.getSnapshot();
+    const tz = config.system.timezone || "Asia/Jakarta";
+    const stamp = new Date().toLocaleString("id-ID", { timeZone: tz });
+    const botUptimeMin = Math.floor((hb?.uptimeSec ?? process.uptime()) / 60);
+    const botUptimeStr = `${Math.floor(botUptimeMin / 60)}j ${botUptimeMin % 60}m`;
+    const html = buildCard({
+      title: "HOURLY VPS STATUS REPORT",
+      subtitle: `Laporan Otomatis Tiap 1 Jam • ${stamp}`,
+      rows: [
+        ["Status Bot", "🟢 ONLINE (Aktif)"],
+        ["Bot Uptime", `${botUptimeStr} (PID ${process.pid})`],
+        ["Host", snap.hostname],
+        ["OS / Platform", snap.platform],
+        ["CPU", `${snap.cpus} cores (Load: ${snap.loadAvg.join(", ")})`],
+        ["RAM", `${snap.memoryUsedGb} / ${snap.memoryTotalGb} GB (${snap.memoryPct}%)`],
+        ["Disk (/)", snap.disk],
+        ["Process RSS", `${snap.processRssMb} MB`],
+        ["OS Uptime", `${snap.osUptimeHours} jam`],
+        ["Network", snap.networkInterfaces.join(", ") || "loopback"],
+      ],
+      footer: "<b>✦ VORTEXA CLAW • AUTO MONITORING 24/7</b>",
+    });
+    await telegramRef.rich.sendSafe(config.telegram.ownerId, html);
+  };
+
+  const watchdog = new Watchdog({
+    dataDir: "./data",
+    logsDir: "./logs",
+    hourlyReportIntervalMs: 60 * 60 * 1000,
+    onHourlyReport: sendHourlyVpsReport,
+    logger,
+  });
+  watchdog.start();
+
   logger.info("Scheduler", "Starting autonomous task scheduler (15s tick)...");
   scheduler.start(15000);
 
   const shutdown = async (signal) => {
     console.log("");
     logger.warn("Core", `${ICONS.stop} Received ${signal}. Shutting down gracefully...`);
+    watchdog.stop();
     scheduler.stop();
     await tools.close().catch(() => {});
     await telegramRef.bot.stop();
