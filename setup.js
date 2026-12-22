@@ -34,27 +34,51 @@ function askMasked(promptText) {
     stdin.resume();
 
     let value = "";
-    const onData = (char) => {
-      const s = char.toString("utf8");
-      if (s === "\n" || s === "\r" || s === "\u0004") {
-        stdin.removeListener("data", onData);
-        if (stdin.isTTY) stdin.setRawMode(Boolean(wasRaw));
-        stdin.pause();
-        process.stdout.write("\n");
-        resolve(value.trim());
-      } else if (s === "\u0003") {
-        stdin.removeListener("data", onData);
-        if (stdin.isTTY) stdin.setRawMode(Boolean(wasRaw));
-        process.stdout.write("\n");
-        process.exit(130);
-      } else if (s === "\u007f" || s === "\b") {
-        if (value.length > 0) {
-          value = value.slice(0, -1);
-          process.stdout.write("\b \b");
+    const finish = () => {
+      stdin.removeListener("data", onData);
+      if (stdin.isTTY) stdin.setRawMode(Boolean(wasRaw));
+      stdin.pause();
+      process.stdout.write("\n");
+      const cleaned = value
+        .replace(/\x1b\[20[01]~/g, "")
+        .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .trim();
+      resolve(cleaned);
+    };
+
+    const onData = (chunk) => {
+      // Strip bracketed paste wrappers & ANSI escape sequences so Ctrl+V / paste works cleanly
+      let s = chunk
+        .toString("utf8")
+        .replace(/\x1b\[20[01]~/g, "")
+        .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "");
+
+      if (!s) return;
+
+      for (const ch of s) {
+        if (ch === "\u0003") {
+          stdin.removeListener("data", onData);
+          if (stdin.isTTY) stdin.setRawMode(Boolean(wasRaw));
+          process.stdout.write("\n");
+          process.exit(130);
         }
-      } else {
-        value += s;
-        process.stdout.write(ui.magenta("•"));
+        if (ch === "\n" || ch === "\r" || ch === "\u0004") {
+          finish();
+          return;
+        }
+        if (ch === "\u007f" || ch === "\b") {
+          if (value.length > 0) {
+            value = value.slice(0, -1);
+            process.stdout.write("\b \b");
+          }
+          continue;
+        }
+        // Append printable characters only (ignores stray control bytes during paste)
+        if (ch >= " " && ch !== "\u007f") {
+          value += ch;
+          process.stdout.write(ui.magenta("•"));
+        }
       }
     };
     stdin.on("data", onData);
@@ -87,7 +111,7 @@ export async function runSetupWizard() {
   let botToken = "";
   while (!botToken) {
     botToken = await promptSecret(`  ${ICONS.key} ${ui.white("Bot Token")} ${ui.gray("(hidden)")}: `);
-    if (!/^\d{6,14}:[A-Za-z0-9_-]{25,}$/.test(botToken)) {
+    if (!/^\d{6,15}:[A-Za-z0-9_-]{25,}$/.test(botToken)) {
       console.log(`    ${ICONS.error} ${ui.amber("Invalid Telegram bot token format. Try again.")}`);
       botToken = "";
     }
