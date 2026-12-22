@@ -1,0 +1,40 @@
+{
+  "name": "vortexa-claw",
+  "version": "1.0.0",
+  "description": "VORTEXA CLAW — Autonomous Telegram AI Agent with Strict Owner Approval, Multi-Agent Orchestration, Native JSON Storage, and RichUI Premium Presentation",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "vortexa-claw": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "setup": "node setup.js",
+    "check": "node scripts/validate.js",
+    "pm2:start": "pm2 start ecosystem.config.cjs",
+    "pm2:stop": "pm2 stop vortexa-claw",
+    "pm2:restart": "pm2 restart vortexa-claw",
+    "pm2:logs": "pm2 logs vortexa-claw"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai-agent",
+    "telegram",
+    "grammy",
+    "openclaw",
+    "vortexa",
+    "autonomous-agent",
+    "playwright",
+    "pm2"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "grammy": "^1.35.0",
+    "playwright": "^1.50.0"
+  },
+  "optionalDependencies": {
+    "pm2": "^5.4.3"
+  }
+}
